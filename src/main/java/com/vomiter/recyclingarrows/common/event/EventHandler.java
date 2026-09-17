@@ -1,5 +1,6 @@
 package com.vomiter.recyclingarrows.common.event;
 
+import com.vomiter.recyclingarrows.Config;
 import com.vomiter.recyclingarrows.RecyclingArrows;
 import com.vomiter.recyclingarrows.common.arrow.data.ArrowDropDataManager;
 import com.vomiter.recyclingarrows.common.arrow.data.StoredArrowStack;
@@ -82,12 +83,14 @@ public class EventHandler {
 
     public static void canConversion(LivingConversionEvent.Pre event){
         threadStoredArrows.remove();
+        if (!Config.KEEP_ARROW_AFTER_CONVERSION.get()) return;
         var source = EntityArrowStorageAccess.getNullable(event.getEntity());
         if(source != null) threadStoredArrows.set(source.getArrows());
     }
 
     public static void onConversion(LivingConversionEvent.Post event) {
         try{
+            if (!Config.KEEP_ARROW_AFTER_CONVERSION.get()) return;
             var destination = EntityArrowStorageAccess.getNullable(event.getOutcome());
             if (destination == null || threadStoredArrows.get().isEmpty()) {
                 return;
