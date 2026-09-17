@@ -2,6 +2,8 @@ package com.vomiter.recyclingarrows.common.event;
 
 import com.vomiter.recyclingarrows.RecyclingArrows;
 import com.vomiter.recyclingarrows.common.arrow.data.ArrowDropDataManager;
+import com.vomiter.recyclingarrows.common.arrow.data.StoredArrowStack;
+import com.vomiter.recyclingarrows.common.arrow.platform.EntityArrowStorageAccess;
 import com.vomiter.recyclingarrows.common.command.ModCommand;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
@@ -10,9 +12,12 @@ import net.minecraft.world.item.ShearsItem;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.entity.living.LivingConversionEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
+
+import java.util.List;
 
 public class EventHandler {
     public static void init() {
@@ -22,6 +27,8 @@ public class EventHandler {
         bus.addListener(EventHandler::onLivingTick);
         bus.addListener(EventHandler::onInteract);
         bus.addListener(EventHandler::onRightClickAir);
+        bus.addListener(EventHandler::onConversion);
+        bus.addListener(EventHandler::canConversion);
     }
 
     public static void onRegisterCommands(RegisterCommandsEvent event) {
@@ -69,5 +76,26 @@ public class EventHandler {
         var items = ArrowDropDataManager.INSTANCE.resolveDrops(storedArrow, living.getRandom());
         items.forEach(living::spawnAtLocation);
         event.setCanceled(true);
+    }
+
+    private static ThreadLocal<List<StoredArrowStack>> threadStoredArrows = ThreadLocal.withInitial(List::of);
+
+    public static void canConversion(LivingConversionEvent.Pre event){
+        threadStoredArrows.remove();
+        var source = EntityArrowStorageAccess.getNullable(event.getEntity());
+        if(source != null) threadStoredArrows.set(source.getArrows());
+    }
+
+    public static void onConversion(LivingConversionEvent.Post event) {
+        try{
+            var destination = EntityArrowStorageAccess.getNullable(event.getOutcome());
+            if (destination == null || threadStoredArrows.get().isEmpty()) {
+                return;
+            }
+            threadStoredArrows.get().forEach(destination::addArrow);
+            RecyclingArrows.arrowSyncService.sync(event.getOutcome());
+        } finally {
+            threadStoredArrows.remove();
+        }
     }
 }

@@ -38,8 +38,6 @@ public final class ClientRenderEvents {
             return (t.create(Minecraft.getInstance().level) instanceof LivingEntity);
         });
     }
-    private ClientRenderEvents() {
-    }
 
     @SubscribeEvent
     public static void onAddLayers(EntityRenderersEvent.AddLayers event) {

@@ -19,6 +19,10 @@ public class Config {
             .comment("If true, arrows shot by monsters or bows enchanted with infinity won't be recorded.")
             .define("disableUnpickableArrowRecycling", true);
 
+    public static final ForgeConfigSpec.BooleanValue KEEP_ARROW_AFTER_CONVERSION = BUILDER
+            .comment("If true, living entity ")
+            .define("keepArrowAfterConversion", true);
+
 
     static final ForgeConfigSpec SPEC = BUILDER.build();
 
