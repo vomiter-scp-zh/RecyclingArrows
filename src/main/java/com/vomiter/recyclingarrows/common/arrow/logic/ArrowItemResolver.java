@@ -22,7 +22,7 @@ public final class ArrowItemResolver {
     }
 
     public static StoredArrow resolve(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
+        if (stack == null || stack.isEmpty() || stack.getMaxStackSize() <= 0) {
             return null;
         }
 

@@ -46,7 +46,9 @@ public final class ArrowHitService {
                 StoredArrow storedArrow = ArrowItemResolver.resolve(pickUpItem);
 
                 if (storedArrow == null) {
-                    living.spawnAtLocation(pickUpItem);
+                    if (pickUpItem.getMaxStackSize() > 0) {
+                        living.spawnAtLocation(pickUpItem);
+                    }
                     return;
                 }
 
@@ -200,7 +202,7 @@ public final class ArrowHitService {
         List<ItemStack> result = new ArrayList<>();
 
         for (ItemStack stack : input) {
-            if (stack.isEmpty()) continue;
+            if (stack.isEmpty() || stack.getMaxStackSize() <= 0) continue;
 
             ItemStack remaining = stack.copy();
 

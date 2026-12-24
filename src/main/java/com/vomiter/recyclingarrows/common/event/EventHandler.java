@@ -1,8 +1,10 @@
 package com.vomiter.recyclingarrows.common.event;
 
+import com.vomiter.recyclingarrows.Config;
 import com.vomiter.recyclingarrows.Helpers;
 import com.vomiter.recyclingarrows.RecyclingArrows;
 import com.vomiter.recyclingarrows.common.arrow.data.ArrowDropDataManager;
+import com.vomiter.recyclingarrows.common.arrow.platform.EntityArrowStorageAccess;
 import com.vomiter.recyclingarrows.common.command.ModCommand;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
@@ -12,6 +14,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingConversionEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
@@ -25,6 +28,7 @@ public class EventHandler {
         bus.addListener(EventHandler::onLivingTick);
         bus.addListener(EventHandler::onInteract);
         bus.addListener(EventHandler::onRightClickAir);
+        bus.addListener(EventHandler::onConversion);
     }
 
     public static void onRegisterCommands(RegisterCommandsEvent event) {
@@ -72,5 +76,16 @@ public class EventHandler {
         var items = ArrowDropDataManager.INSTANCE.resolveDrops(storedArrow, living.getRandom());
         items.forEach(living::spawnAtLocation);
         event.setCanceled(true);
+    }
+
+    public static void onConversion(LivingConversionEvent.Post event) {
+        if (!Config.KEEP_ARROW_AFTER_CONVERSION.get()) return;
+
+        var source = EntityArrowStorageAccess.getOrThrow(event.getEntity());
+        if (source.getArrows().isEmpty()) return;
+
+        var destination = EntityArrowStorageAccess.getOrThrow(event.getOutcome());
+        source.getArrows().forEach(destination::addArrow);
+        RecyclingArrows.arrowSyncService.sync(event.getOutcome());
     }
 }
