@@ -2,39 +2,23 @@ package com.vomiter.recyclingarrows.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.world.entity.LivingEntity;
-import org.jetbrains.annotations.NotNull;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 
-public class RecyclingArrowLayer<T extends LivingEntity, M extends EntityModel<T>> extends RenderLayer<T, M> {
-    private final EntityRenderDispatcher entityRenderDispatcher;
-
-    public RecyclingArrowLayer(RenderLayerParent<T, M> parent, EntityRenderDispatcher entityRenderDispatcher) {
+public class RecyclingArrowLayer<S extends LivingEntityRenderState, M extends EntityModel<? super S>>
+        extends RenderLayer<S, M> {
+    public RecyclingArrowLayer(RenderLayerParent<S, M> parent) {
         super(parent);
-        this.entityRenderDispatcher = entityRenderDispatcher;
     }
 
     @Override
-    public void render(@NotNull PoseStack poseStack,
-                       @NotNull MultiBufferSource buffer,
-                       int packedLight,
-                       @NotNull T entity,
-                       float limbSwing,
-                       float limbSwingAmount,
-                       float partialTick,
-                       float ageInTicks,
-                       float netHeadYaw,
-                       float headPitch) {
-        RecyclingArrowRenderHelper.render(
-                poseStack,
-                buffer,
-                packedLight,
-                entity,
-                partialTick,
-                entityRenderDispatcher
-        );
+    public void submit(PoseStack poseStack, SubmitNodeCollector collector, int packedLight,
+                       S state, float yRot, float xRot) {
+        var data = state.getRenderData(RecyclingArrowRenderData.KEY);
+        if (data != null) {
+            data.submit(poseStack, collector, CameraRenderScope.current(), packedLight);
+        }
     }
 }

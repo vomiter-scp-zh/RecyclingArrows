@@ -4,10 +4,11 @@ import com.mojang.blaze3d.platform.Window;
 import com.vomiter.recyclingarrows.common.arrow.data.StoredArrowStack;
 import com.vomiter.recyclingarrows.common.arrow.platform.EntityArrowStorageAccess;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.world.entity.player.PlayerModelType;
+import com.google.common.reflect.TypeToken;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -20,6 +21,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.List;
@@ -28,21 +30,31 @@ public final class ClientRenderEvents {
 
     public static void init(IEventBus modBus){
         modBus.addListener(ClientRenderEvents::onAddLayers);
+        modBus.addListener(ClientRenderEvents::onRegisterRenderStateModifiers);
         NeoForge.EVENT_BUS.addListener(ForgeEvents::onRenderGameOverlayPost);
     }
 
-    public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
-        EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+    public static void onRegisterRenderStateModifiers(RegisterRenderStateModifiersEvent event) {
+        // NeoForge clears custom render data after vanilla extraction; register at this later hook.
+        event.registerEntityModifier(new TypeToken<LivingEntityRenderer<LivingEntity, LivingEntityRenderState, ?>>() {},
+                (entity, state) -> state.setRenderData(RecyclingArrowRenderData.KEY,
+                        RecyclingArrowRenderHelper.extract(entity, state.partialTick, false)));
+    }
 
-        for (PlayerSkin.Model skin : event.getSkins()) {
-            EntityRenderer<?> playerRenderer = event.getSkin(skin);
-            if (playerRenderer instanceof LivingEntityRenderer<?, ?> livingRenderer) {
-                addLayerUnchecked(livingRenderer, dispatcher);
+    public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
+        for (PlayerModelType skin : event.getSkins()) {
+            EntityRenderer<?, ?> renderer = event.getPlayerRenderer(skin);
+            if (renderer instanceof LivingEntityRenderer<?, ?, ?> livingRenderer) {
+                addLayerUnchecked(livingRenderer);
+            }
+            var mannequin = event.getMannequinRenderer(skin);
+            if (mannequin != null) {
+                addLayerUnchecked(mannequin);
             }
         }
 
-        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
-            tryAddLayerToEntityRenderer(event, type, dispatcher);
+        for (EntityType<?> type : event.getEntityTypes()) {
+            tryAddLayerToEntityRenderer(event, type);
         }
     }
 
@@ -55,7 +67,7 @@ public final class ClientRenderEvents {
             if (player != null)
             {
                 if (
-                    event.getName() == VanillaGuiLayers.CROSSHAIR
+                    event.getName().equals(VanillaGuiLayers.CROSSHAIR)
                     && minecraft.screen == null
                     && (! player.isShiftKeyDown())
                 ) {
@@ -70,7 +82,7 @@ public final class ClientRenderEvents {
                         if (stacks.isEmpty()) return;
                         for (int i = 0; i < stacks.size(); i++) {
                             var count = stacks.get(i).getCount();
-                            Item item = BuiltInRegistries.ITEM.get(stacks.get(i).getArrow().itemId());
+                            Item item = BuiltInRegistries.ITEM.getValue(stacks.get(i).getArrow().itemId());
                             if (item == null) continue;
                             int x = window.getGuiScaledWidth() / 2 + 3;
                             int y = window.getGuiScaledHeight() / 2 - 16 + 24 * i;
@@ -90,22 +102,18 @@ public final class ClientRenderEvents {
 
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    private static void tryAddLayerToEntityRenderer(EntityRenderersEvent.AddLayers event,
-                                                    EntityType<?> type,
-                                                    EntityRenderDispatcher dispatcher) {
-        EntityRenderer<?> renderer = event.getRenderer(type);
-        if (renderer instanceof LivingEntityRenderer livingRenderer) {
-            livingRenderer.addLayer(new RecyclingArrowLayer<>(livingRenderer, dispatcher));
-        }
-        else if(ModList.get().isLoaded("geckolib")) {
-            GeckoLibCompat.addLayer(renderer, dispatcher);
+    private static void tryAddLayerToEntityRenderer(EntityRenderersEvent.AddLayers event, EntityType<?> type) {
+        EntityRenderer<?, ?> renderer = event.getRenderer(type);
+        if (renderer instanceof LivingEntityRenderer<?, ?, ?> livingRenderer) {
+            addLayerUnchecked(livingRenderer);
+        } else if (ModList.get().isLoaded("geckolib")) {
+            GeckoLibCompat.addLayer(renderer);
         }
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static void addLayerUnchecked(LivingEntityRenderer<?, ?> renderer,
-                                          EntityRenderDispatcher dispatcher) {
-        renderer.addLayer(new RecyclingArrowLayer(renderer, dispatcher));
+    private static void addLayerUnchecked(LivingEntityRenderer<?, ?, ?> renderer) {
+        LivingEntityRenderer raw = renderer;
+        raw.addLayer(new RecyclingArrowLayer(raw));
     }
 }

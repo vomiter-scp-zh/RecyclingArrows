@@ -5,7 +5,7 @@ import com.oblivioussp.spartanweaponry.entity.projectile.BoltEntity;
 import com.oblivioussp.spartanweaponry.item.BoltItem;
 import com.vomiter.recyclingarrows.common.arrow.logic.IArrowItemAccessor;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;

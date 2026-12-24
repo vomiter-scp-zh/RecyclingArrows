@@ -1,6 +1,5 @@
 package com.vomiter.recyclingarrows.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.vomiter.recyclingarrows.RecyclingArrows;
 import com.vomiter.recyclingarrows.Config;
 import com.vomiter.recyclingarrows.common.arrow.data.HitOctant;
@@ -8,19 +7,20 @@ import com.vomiter.recyclingarrows.common.arrow.data.StoredArrow;
 import com.vomiter.recyclingarrows.common.arrow.data.StoredArrowStack;
 import com.vomiter.recyclingarrows.common.arrow.logic.IArrowItemAccessor;
 import com.vomiter.recyclingarrows.common.arrow.platform.EntityArrowStorageAccess;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,53 +30,23 @@ public class RecyclingArrowRenderHelper {
 
     private static final double MIN_Y_SIZE_FOR_VERTICAL_OFFSET = 1D;
 
-    public static void render(@NotNull PoseStack poseStack,
-                              @NotNull MultiBufferSource buffer,
-                              int packedLight,
-                              @NotNull Entity entity,
-                              float partialTick,
-                              EntityRenderDispatcher entityRenderDispatcher) {
-        render(poseStack, buffer, packedLight, entity, partialTick, entityRenderDispatcher, false);
-    }
-
-    public static void render(@NotNull PoseStack poseStack,
-                       @NotNull MultiBufferSource buffer,
-                       int packedLight,
-                       @NotNull Entity entity,
-                       float partialTick,
-                       EntityRenderDispatcher entityRenderDispatcher,
-                       boolean isGecko) {
-
-        if(!(entity instanceof LivingEntity living)) return;
-
-        if (usesArrowIndicator(living)) return;
+    public static RecyclingArrowRenderData extract(Entity entity, float partialTick, boolean isGecko) {
+        if (!(entity instanceof LivingEntity living) || usesArrowIndicator(living)) {
+            return RecyclingArrowRenderData.EMPTY;
+        }
 
         var holder = EntityArrowStorageAccess.getNullable(living);
-        if (holder == null) return;
-
-        List<StoredArrowStack> stacks = holder.getArrows();
-        if (stacks.isEmpty()) return;
-
+        List<RecyclingArrowRenderData.ArrowRender<?>> arrows = new ArrayList<>();
         int globalIndex = 0;
-        for (StoredArrowStack stack : stacks) {
+        for (StoredArrowStack stack : holder.getArrows()) {
             List<HitOctant> octants = stack.getOctants();
             for (int i = 0; i < octants.size(); i++) {
-                renderSingleArrow(
-                        poseStack,
-                        buffer,
-                        packedLight,
-                        living,
-                        partialTick,
-                        stack.getArrow(),
-                        octants.get(i),
-                        globalIndex,
-                        i,
-                        entityRenderDispatcher,
-                        isGecko
-                );
-                globalIndex++;
+                var arrow = extractSingleArrow(living, partialTick, stack.getArrow(),
+                        octants.get(i), globalIndex++, i, isGecko);
+                if (arrow != null) arrows.add(arrow);
             }
         }
+        return new RecyclingArrowRenderData(List.copyOf(arrows));
     }
 
     public static boolean usesArrowIndicator(@NotNull LivingEntity entity) {
@@ -84,71 +54,31 @@ public class RecyclingArrowRenderHelper {
         return entityId != null && Config.indicatorEntityTypes().contains(entityId.toString());
     }
 
-    private static void renderSingleArrow(PoseStack poseStack,
-                                          MultiBufferSource buffer,
-                                          int packedLight,
-                                          LivingEntity entity,
-                                          float partialTick,
-                                          StoredArrow storedArrow,
-                                          HitOctant renderOctant,
-                                          int globalIndex,
-                                          int stackIndex,
-                                          EntityRenderDispatcher entityRenderDispatcher,
-                                          boolean isGecko) {
-        Item item = BuiltInRegistries.ITEM.get(storedArrow.itemId());
-        if (!(item instanceof IArrowItemAccessor arrowItem)) {
-            return;
-        }
+    private static RecyclingArrowRenderData.ArrowRender<?> extractSingleArrow(
+            LivingEntity entity, float partialTick, StoredArrow storedArrow,
+            HitOctant renderOctant, int globalIndex, int stackIndex, boolean isGecko) {
+        Item item = BuiltInRegistries.ITEM.getValue(storedArrow.itemId());
+        if (!(item instanceof IArrowItemAccessor arrowItem)) return null;
 
-        ItemStack arrowStack = new ItemStack(item);
-        if (storedArrow.stack() != null) {
-            arrowStack = storedArrow.stack();
-        }
-
-        AbstractArrow arrowEntity = arrowItem.recyclingarrows$getArrowEntity(entity.level(), arrowStack, entity);
-        if (arrowEntity == null) {
-            return;
-        }
+        AbstractArrow arrowEntity = arrowItem.recyclingarrows$getArrowEntity(
+                entity.level(), storedArrow.stack().copy(), entity);
+        if (arrowEntity == null) return null;
 
         RandomSource random = RandomSource.create(makeSeed(entity.getUUID(), storedArrow, globalIndex, stackIndex));
-
-        //HitOctant renderOctant = mapRecordedOctantToRenderOctant(octant);
-        Vec3 offset = computeOctantOffset(entity, mapRecordedOctantToRenderOctant(renderOctant), random, isGecko).add(
-                (getArrowAnchorInRenderSpace(entity))
-        );
-
+        Vec3 offset = computeOctantOffset(entity, mapRecordedOctantToRenderOctant(renderOctant), random, isGecko)
+                .add(getArrowAnchorInRenderSpace(entity));
         prepareArrow(entity, arrowEntity, random, offset);
-        poseStack.pushPose();
-        var extraOffsetY = entity.getBbHeight() < MIN_Y_SIZE_FOR_VERTICAL_OFFSET? 1.1: 0;
-        var geckoOffsetY = isGecko? entity.getBbHeight() * 0.45: 0;
-        poseStack.translate(offset.x, offset.y + extraOffsetY + geckoOffsetY, offset.z);
-
-        entityRenderDispatcher.render(
-                arrowEntity,
-                0.0D,
-                0.0D,
-                0.0D,
-                0.0F,
-                partialTick,
-                poseStack,
-                buffer,
-                packedLight
-        );
-
-        poseStack.popPose();
+        double extraOffsetY = entity.getBbHeight() < MIN_Y_SIZE_FOR_VERTICAL_OFFSET ? 1.1 : 0;
+        double geckoOffsetY = isGecko ? entity.getBbHeight() * 0.45 : 0;
+        Vec3 renderOffset = offset.add(0, extraOffsetY + geckoOffsetY, 0);
+        var renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(arrowEntity);
+        return extractArrowState(renderer, arrowEntity, partialTick, renderOffset);
     }
 
-    private static void renderSingleArrow(PoseStack poseStack,
-                                   MultiBufferSource buffer,
-                                   int packedLight,
-                                   LivingEntity entity,
-                                   float partialTick,
-                                   StoredArrow storedArrow,
-                                   HitOctant octant,
-                                   int globalIndex,
-                                   int stackIndex,
-                                   EntityRenderDispatcher entityRenderDispatcher) {
-        renderSingleArrow(poseStack, buffer, packedLight, entity, partialTick, storedArrow, octant, globalIndex, stackIndex, entityRenderDispatcher, false);
+    private static <T extends Entity, S extends EntityRenderState> RecyclingArrowRenderData.ArrowRender<S> extractArrowState(
+            EntityRenderer<T, S> renderer, T arrow, float partialTick, Vec3 offset) {
+        S state = renderer.createRenderState(arrow, partialTick);
+        return new RecyclingArrowRenderData.ArrowRender<>(renderer, state, offset);
     }
 
     private static void prepareArrow(LivingEntity entity, AbstractArrow arrowEntity, RandomSource random, Vec3 offset){
@@ -175,8 +105,7 @@ public class RecyclingArrowRenderHelper {
         arrowEntity.tickCount = entity.tickCount;
         arrowEntity.setYRot(-yaw);
         arrowEntity.setXRot(-pitch);
-        arrowEntity.yRotO = -yaw;
-        arrowEntity.xRotO = -pitch;
+        arrowEntity.setOldPosAndRot();
 
     }
 

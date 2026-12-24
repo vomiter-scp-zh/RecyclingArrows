@@ -15,7 +15,7 @@ public final class ArrowSyncService {
     }
 
     public void sync(LivingEntity entity) {
-        if (entity.level().isClientSide) {
+        if (entity.level().isClientSide()) {
             return;
         }
 
@@ -26,7 +26,7 @@ public final class ArrowSyncService {
     }
 
     public void syncToPlayer(LivingEntity entity, ServerPlayer player) {
-        if (entity.level().isClientSide) {
+        if (entity.level().isClientSide()) {
             return;
         }
 

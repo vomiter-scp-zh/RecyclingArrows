@@ -9,9 +9,10 @@ import com.vomiter.recyclingarrows.common.arrow.data.StoredArrow;
 import com.vomiter.recyclingarrows.common.arrow.data.StoredArrowStack;
 import com.vomiter.recyclingarrows.common.arrow.platform.IEntityArrowStorageAccess;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
@@ -38,7 +39,7 @@ public final class ArrowHitService {
         }
 
         Entity entity = hit.getEntity();
-        if (entity instanceof LivingEntity living) {
+        if (entity instanceof LivingEntity living && living.level() instanceof ServerLevel serverLevel) {
             if (living.isAlive()) {
                 RecyclingArrows.ARROW_HIT_SERVICE.recordArrowHit(arrow, living, hit);
                 syncArrowStorage(living);
@@ -47,7 +48,7 @@ public final class ArrowHitService {
 
                 if (storedArrow == null) {
                     if (pickUpItem.getMaxStackSize() > 0) {
-                        living.spawnAtLocation(pickUpItem);
+                        living.spawnAtLocation(serverLevel, pickUpItem);
                     }
                     return;
                 }
@@ -55,7 +56,7 @@ public final class ArrowHitService {
                 List<ItemStack> drops = ArrowDropDataManager.INSTANCE.resolveDrops(storedArrow, living.getRandom());
                 for (ItemStack stack : drops) {
                     if (!stack.isEmpty()) {
-                        living.spawnAtLocation(stack);
+                        living.spawnAtLocation(serverLevel, stack);
                     }
                 }
             }

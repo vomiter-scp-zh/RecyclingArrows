@@ -1,7 +1,7 @@
 package com.vomiter.recyclingarrows.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -11,7 +11,7 @@ public class ArrowScreenOverlay {
 
     public static void drawArrowIndicator(
             Minecraft minecraft,
-            GuiGraphics graphics,
+            GuiGraphicsExtractor graphics,
             ItemStack arrowStack,
             int count,
             int centerX,
@@ -24,14 +24,14 @@ public class ArrowScreenOverlay {
         int iconX = centerX - totalWidth / 2;
         int textX = iconX + ICON_SIZE + GAP;
 
-        graphics.renderItem(arrowStack, iconX, y);
+        graphics.item(arrowStack, iconX, y);
 
-        graphics.drawString(
+        graphics.text(
                 minecraft.font,
                 countText,
                 textX,
                 y + (ICON_SIZE - minecraft.font.lineHeight) / 2,
-                0xCCCCCC,
+                0xFFCCCCCC,
                 false
         );
     }

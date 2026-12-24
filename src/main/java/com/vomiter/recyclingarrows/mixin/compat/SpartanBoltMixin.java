@@ -4,7 +4,7 @@ package com.vomiter.recyclingarrows.mixin.compat;
 import com.oblivioussp.spartanweaponry.entity.projectile.BoltEntity;
 import com.vomiter.recyclingarrows.common.arrow.logic.ArrowHitService;
 import com.vomiter.recyclingarrows.common.arrow.logic.IArrowAccessor;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.EntityHitResult;
 import org.spongepowered.asm.mixin.Mixin;

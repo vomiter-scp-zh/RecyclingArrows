@@ -12,7 +12,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ShearsItem;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
+import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingConversionEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -35,46 +36,47 @@ public class EventHandler {
         ModCommand.register(event.getDispatcher());
     }
 
-    public static void onAddReloadListener(AddReloadListenerEvent event) {
-        event.addListener(ArrowDropDataManager.INSTANCE);
+    public static void onAddReloadListener(AddServerReloadListenersEvent event) {
+        event.addListener(ArrowDropDataManager.RELOAD_LISTENER_ID, ArrowDropDataManager.INSTANCE);
     }
 
     public static void onLivingTick(EntityTickEvent.Post event){
-        if(!(event.getEntity() instanceof LivingEntity living)) return;
+        if (!(event.getEntity() instanceof LivingEntity living) || !(living.level() instanceof ServerLevel serverLevel)) return;
         if(living.tickCount % 500 != 0) return;
         if(!living.getRandom().nextBoolean()) return;
         var storedArrow = RecyclingArrows.ARROW_HIT_SERVICE.removeArrow(living);
         if(storedArrow == null) return;
         if(living instanceof Player player){
-            player.displayClientMessage(Component.translatable("msg.recyclingarrows.arrow_drop"), true);
+            player.sendOverlayMessage(Component.translatable("msg.recyclingarrows.arrow_drop"));
         }
         var items = ArrowDropDataManager.INSTANCE.resolveDrops(storedArrow, living.getRandom());
-        items.forEach(living::spawnAtLocation);
+        items.forEach(stack -> living.spawnAtLocation(serverLevel, stack));
     }
 
     public static void onRightClickAir(PlayerInteractEvent.RightClickItem event){
         Player player = event.getEntity();
+        if (!(player.level() instanceof ServerLevel serverLevel)) return;
         if(player.isCrouching() && player.getMainHandItem().getItem() instanceof ShearsItem shears){
             var storedArrow = RecyclingArrows.ARROW_HIT_SERVICE.removeArrow(player);
             if(storedArrow == null) return;
-            player.hurt(player.damageSources().playerAttack(event.getEntity()), 0.5f);
+            player.hurtServer(serverLevel, player.damageSources().playerAttack(event.getEntity()), 0.5f);
             event.getEntity().getItemInHand(event.getHand()).hurtAndBreak(1, event.getEntity(), Objects.requireNonNull(Helpers.getHandSlot(event.getHand())));
-            player.displayClientMessage(Component.translatable("msg.recyclingarrows.arrow_remove"), true);
+            player.sendOverlayMessage(Component.translatable("msg.recyclingarrows.arrow_remove"));
             var items = ArrowDropDataManager.INSTANCE.resolveDrops(storedArrow, player.getRandom());
-            items.forEach(player::spawnAtLocation);
+            items.forEach(stack -> player.spawnAtLocation(serverLevel, stack));
             event.setCanceled(true);
         }
     }
 
     public static void onInteract(PlayerInteractEvent.EntityInteract event){
-        if(!(event.getTarget() instanceof LivingEntity living)) return;
+        if (!(event.getTarget() instanceof LivingEntity living) || !(living.level() instanceof ServerLevel serverLevel)) return;
         if(!(event.getEntity().getItemInHand(event.getHand()).getItem() instanceof ShearsItem shears)) return;
         var storedArrow = RecyclingArrows.ARROW_HIT_SERVICE.removeArrow(living);
         if(storedArrow == null) return;
-        living.hurt(living.damageSources().playerAttack(event.getEntity()), 0.5f);
+        living.hurtServer(serverLevel, living.damageSources().playerAttack(event.getEntity()), 0.5f);
         event.getEntity().getItemInHand(event.getHand()).hurtAndBreak(1, event.getEntity(), Objects.requireNonNull(Helpers.getHandSlot(event.getHand())));
         var items = ArrowDropDataManager.INSTANCE.resolveDrops(storedArrow, living.getRandom());
-        items.forEach(living::spawnAtLocation);
+        items.forEach(stack -> living.spawnAtLocation(serverLevel, stack));
         event.setCanceled(true);
     }
 
