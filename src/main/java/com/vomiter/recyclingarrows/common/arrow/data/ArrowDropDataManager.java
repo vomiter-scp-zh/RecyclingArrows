@@ -107,7 +107,7 @@ public final class ArrowDropDataManager extends SimpleJsonResourceReloadListener
                 }
 
                 ItemStack built = buildEntry(entry, storedArrow);
-                if (!built.isEmpty()) {
+                if (!built.isEmpty() && built.getMaxStackSize() > 0) {
                     result.add(built);
                 }
             }
@@ -138,7 +138,7 @@ public final class ArrowDropDataManager extends SimpleJsonResourceReloadListener
 
     private static List<ItemStack> fallbackOriginal(StoredArrow storedArrow) {
         ItemStack original = ArrowItemResolver.build(storedArrow);
-        if (original.isEmpty()) {
+        if (original.isEmpty() || original.getMaxStackSize() <= 0) {
             return List.of();
         }
         return List.of(original);
